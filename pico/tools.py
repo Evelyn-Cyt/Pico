@@ -9,6 +9,9 @@ import subprocess
 import textwrap
 from functools import partial
 
+from .firmware import compile_firmware as _compile_firmware
+from .firmware import build_review_prefix
+from .firmware import format_rag_results
 from .workspace import IGNORED_PATH_NAMES
 
 BASE_TOOL_SPECS = {
@@ -42,17 +45,39 @@ BASE_TOOL_SPECS = {
         "risky": True,
         "description": "Replace one exact text block in a file.",
     },
+    # —— 固件专用工具 ——
+    # compile_firmware 是只读外部命令（不改 workspace），所以 risky=False。
+    "compile_firmware": {
+        "schema": {"project_path": "str", "target": "str='debug'", "toolchain": "str='arm-gcc'", "timeout": "int=60"},
+        "risky": False,
+        "description": "Compile firmware project and return structured errors.",
+    },
+    # query_datasheet 检索芯片 Datasheet RAG 知识库，只读。
+    "query_datasheet": {
+        "schema": {"query": "str", "chip": "str=''", "top_k": "int=3"},
+        "risky": False,
+        "description": "Search firmware datasheet RAG for register/pin/peripheral info.",
+    },
 }
 
 DELEGATE_TOOL_SPEC = {
-    "schema": {"task": "str", "max_steps": "int=3"},
+    "schema": {"task": "str", "max_steps": "int=3", "prefix_override": "str=''"},
     "risky": False,
     "description": "Ask a bounded read-only child agent to investigate.",
 }
 
+# review_firmware_code 是 delegate 的固件特化版：
+# 自动注入 MISRA-C 规则作为 prefix_override，让子 Agent 按规则审查代码。
+# 与 delegate 一样，仅在 depth < max_depth 时注册。
+REVIEW_FIRMWARE_TOOL_SPEC = {
+    "schema": {"path": "str", "rules": "str='default'", "max_steps": "int=3"},
+    "risky": False,
+    "description": "Review firmware C code against MISRA-C rules via a read-only child agent.",
+}
+
 
 def legal_tool_names():
-    return set(BASE_TOOL_SPECS) | {"delegate"}
+    return set(BASE_TOOL_SPECS) | {"delegate", "review_firmware_code"}
 
 TOOL_EXAMPLES = {
     "list_files": '<tool>{"name":"list_files","args":{"path":"."}}</tool>',
@@ -62,6 +87,9 @@ TOOL_EXAMPLES = {
     "write_file": '<tool name="write_file" path="binary_search.py"><content>def binary_search(nums, target):\n    return -1\n</content></tool>',
     "patch_file": '<tool name="patch_file" path="binary_search.py"><old_text>return -1</old_text><new_text>return mid</new_text></tool>',
     "delegate": '<tool>{"name":"delegate","args":{"task":"inspect README.md","max_steps":3}}</tool>',
+    "compile_firmware": '<tool>{"name":"compile_firmware","args":{"project_path":".","target":"debug","toolchain":"arm-gcc"}}</tool>',
+    "query_datasheet": '<tool>{"name":"query_datasheet","args":{"query":"GPIO base address","chip":"stm32","top_k":3}}</tool>',
+    "review_firmware_code": '<tool>{"name":"review_firmware_code","args":{"path":"main.c","max_steps":3}}</tool>',
 }
 
 
@@ -76,6 +104,8 @@ def build_tool_registry(context):
     # 就连 delegate 这个工具都不再暴露给模型。
     if context.depth < context.max_depth:
         tools["delegate"] = {**DELEGATE_TOOL_SPEC, "run": partial(tool_delegate, context)}
+        # review_firmware_code 是 delegate 的固件特化版，同样受深度限制。
+        tools["review_firmware_code"] = {**REVIEW_FIRMWARE_TOOL_SPEC, "run": partial(tool_review_firmware_code, context)}
     return tools
 
 
@@ -149,6 +179,32 @@ def validate_tool(context, name, args):
             raise ValueError("task must not be empty")
         if context.depth >= context.max_depth:
             raise ValueError("delegate depth exceeded")
+        return
+
+    if name == "compile_firmware":
+        project_path = context.path(args.get("project_path", "."))
+        if not project_path.is_dir():
+            raise ValueError("project_path is not a directory")
+        timeout = int(args.get("timeout", 60))
+        if timeout < 1 or timeout > 120:
+            raise ValueError("timeout must be in [1, 120]")
+        return
+
+    if name == "query_datasheet":
+        query = str(args.get("query", "")).strip()
+        if not query:
+            raise ValueError("query must not be empty")
+        top_k = int(args.get("top_k", 3))
+        if top_k < 1 or top_k > 10:
+            raise ValueError("top_k must be in [1, 10]")
+        return
+
+    if name == "review_firmware_code":
+        path = context.path(args.get("path", ""))
+        if not path.is_file():
+            raise ValueError("path is not a file")
+        if context.depth >= context.max_depth:
+            raise ValueError("review depth exceeded")
         return
 
 
@@ -273,6 +329,80 @@ def tool_delegate(context, args):
     return context.spawn_delegate(args)
 
 
+def tool_compile_firmware(context, args):
+    """编译固件项目并返回结构化错误日志。
+
+    委托给 firmware.compiler.compile_firmware，这里只负责从
+    ToolContext 拿到路径和环境，做参数适配。
+    """
+    project_path = context.path(args.get("project_path", "."))
+    target = str(args.get("target", "debug"))
+    toolchain = str(args.get("toolchain", "arm-gcc"))
+    timeout = int(args.get("timeout", 60))
+    return _compile_firmware(
+        project_path=project_path,
+        shell_env=context.shell_env(),
+        target=target,
+        toolchain=toolchain,
+        timeout=timeout,
+    )
+
+
+def tool_query_datasheet(context, args):
+    """检索固件 Datasheet RAG 知识库。
+
+    从 ToolContext 拿到 firmware_rag_provider（可选），
+    如果未提供则返回降级提示。结果经 format_rag_results 精炼后返回。
+    """
+    query = str(args.get("query", "")).strip()
+    chip = str(args.get("chip", "")).strip()
+    top_k = int(args.get("top_k", 3))
+    rag_provider = getattr(context, "firmware_rag_provider", None)
+    if rag_provider is None:
+        return (
+            "error: firmware RAG knowledge base not configured.\n"
+            "hint: initialize FirmwareRAG and pass it via ToolContext.firmware_rag_provider."
+        )
+    rag = rag_provider()
+    if rag is None:
+        return "error: firmware RAG backend unavailable."
+    results = rag.search(query, top_k=top_k)
+    # 指定 chip 时按元数据过滤，避免跨芯片寄存器信息混淆
+    if chip:
+        results = [r for r in results if str(r.get("metadata", {}).get("chip", "")).lower() == chip.lower()] or results
+    return format_rag_results(results)
+
+
+def tool_review_firmware_code(context, args):
+    """用 MISRA-C 规则审查固件代码（通过只读子 Agent）。
+
+    这是 delegate 的固件特化版：自动构建 review prefix_override，
+    让子 Agent 以"固件审查员"身份审查指定文件。
+    """
+    if context.depth >= context.max_depth:
+        raise ValueError("review depth exceeded")
+    path = context.path(args.get("path", ""))
+    if not path.is_file():
+        raise ValueError("path is not a file")
+    max_steps = int(args.get("max_steps", 3))
+    rules = str(args.get("rules", "default"))
+    # 构建 MISRA-C 审查 prefix_override
+    extra = ""
+    if rules != "default":
+        extra = f"Additional review focus: {rules}"
+    prefix_override = build_review_prefix(extra_instructions=extra)
+    task = (
+        f"Review the firmware code in {path} against the MISRA-C and "
+        f"firmware security rules above. Read the file first, then report "
+        f"all violations found."
+    )
+    return context.spawn_delegate({
+        "task": task,
+        "max_steps": max_steps,
+        "prefix_override": prefix_override,
+    })
+
+
 _TOOL_RUNNERS = {
     "list_files": tool_list_files,
     "read_file": tool_read_file,
@@ -280,4 +410,6 @@ _TOOL_RUNNERS = {
     "run_shell": tool_run_shell,
     "write_file": tool_write_file,
     "patch_file": tool_patch_file,
+    "compile_firmware": tool_compile_firmware,
+    "query_datasheet": tool_query_datasheet,
 }

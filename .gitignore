@@ -53,3 +53,5 @@ docs/*
 
 # Packaging metadata
 pico.egg-info/
+
+resume/*

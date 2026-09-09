@@ -17,7 +17,7 @@ from .features import memory as memorylib
 from . import security as securitylib
 from .context_manager import ContextManager
 from .checkpoint import CHECKPOINT_NONE_STATUS
-from .prompt_prefix import build_prompt_prefix, tool_signature
+from .prompt_prefix import build_prompt_prefix, tool_signature, PromptPrefix
 from .run_store import RunStore
 from .security import REDACTED_VALUE
 from .session_store import SessionStore
@@ -27,6 +27,14 @@ from . import tools as toolkit
 from .workspace import IGNORED_PATH_NAMES, MAX_HISTORY, WorkspaceContext, clip, now
 
 DEFAULT_SHELL_ENV_ALLOWLIST = ("HOME", "LANG", "LC_ALL", "LC_CTYPE", "LOGNAME", "PATH", "PWD", "SHELL", "TERM", "TMPDIR", "TMP", "TEMP", "USER")
+# Windows 下 subprocess(shell=True) 会走 cmd.exe，而 cmd.exe 启动强依赖
+# SystemRoot/ComSpec/PATHEXT；否则会报 “shell not found: neither %ComSpec%
+# nor %SystemRoot% is set”。这些都是系统路径、不含敏感信息，故无条件加入。
+# 在非 Windows 平台这些变量不在 os.environ 中，shell_env 会自动忽略。
+DEFAULT_WINDOWS_SHELL_ENV_ALLOWLIST = ("ComSpec", "SystemRoot", "windir", "PATHEXT", "USERPROFILE")
+DEFAULT_SHELL_ENV_ALLOWLIST = tuple(DEFAULT_SHELL_ENV_ALLOWLIST) + tuple(
+    name for name in DEFAULT_WINDOWS_SHELL_ENV_ALLOWLIST if name not in DEFAULT_SHELL_ENV_ALLOWLIST
+)
 DEFAULT_FEATURE_FLAGS = {
     "memory": True,
     "relevant_memory": True,
@@ -68,6 +76,7 @@ class Pico:
         secret_env_names=None,
         feature_flags=None,
         allowed_tools=None,
+        firmware_rag=None,
     ):
         self.model_client = model_client
         self.workspace = workspace
@@ -85,6 +94,9 @@ class Pico:
         if feature_flags:
             self.feature_flags.update({str(key): bool(value) for key, value in feature_flags.items()})
         self.allowed_tools = self._normalize_allowed_tools(allowed_tools)
+        # firmware_rag 是可选的固件 RAG 知识库实例。
+        # 如果提供，query_datasheet 工具就能用它检索芯片 Datasheet。
+        self.firmware_rag = firmware_rag
         self.run_store = run_store or RunStore(Path(workspace.repo_root) / ".pico" / "runs")
         self.session = session or {
             "id": datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6],
@@ -583,10 +595,12 @@ class Pico:
             depth=self.depth,
             max_depth=self.max_depth,
             spawn_delegate=self.spawn_delegate,
+            firmware_rag_provider=(lambda: self.firmware_rag) if self.firmware_rag is not None else None,
         )
 
     def spawn_delegate(self, args):
         task = str(args.get("task", "")).strip()
+        prefix_override = str(args.get("prefix_override", "")).strip()
         child = Pico(
             model_client=self.model_client,
             workspace=self.workspace,
@@ -600,7 +614,20 @@ class Pico:
             read_only=True,
             secret_env_names=self.secret_env_names,
             shell_env_allowlist=self.shell_env_allowlist,
+            firmware_rag=self.firmware_rag,
         )
+        # 如果提供了 prefix_override，替换子 Agent 的标准 prefix。
+        # 这样 MISRA-C 规则等可以作为子 Agent 的"身份"注入，
+        # 而不需要拼进 task 文本（规则与任务解耦）。
+        if prefix_override:
+            child.prefix_state = PromptPrefix(
+                text=prefix_override,
+                hash=hashlib.sha256(prefix_override.encode("utf-8")).hexdigest(),
+                workspace_fingerprint=child.workspace.fingerprint(),
+                tool_signature=child.tool_signature(),
+                built_at=now(),
+            )
+            child.prefix = prefix_override
         # 委派的目标是“调查”，不是“放权执行”。
         # 子 agent 以只读方式运行、步数更少，最后只把结论文本返回给父 agent。
         child.session["memory"]["task"] = task

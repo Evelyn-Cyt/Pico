@@ -115,7 +115,10 @@ class ContextManager:
         if hasattr(self.agent, "render_checkpoint_text"):
             checkpoint_text = str(self.agent.render_checkpoint_text() or "").strip()
         if checkpoint_text:
-            section_texts["prefix"] = section_texts["prefix"] + "\n\n" + checkpoint_text
+            # 把 checkpoint 单独存放，渲染 prefix 时优先保留它。
+            # 否则它会被追加到 prefix 末尾、被 _tail_clip 优先截断，
+            # 导致 resume 时最关键的“当前目标/阻塞/下一步”信息丢失。
+            section_texts["prefix_checkpoint"] = checkpoint_text
         selected_notes = []
         if memory_enabled and relevant_memory_enabled and hasattr(self.agent, "memory") and hasattr(self.agent.memory, "retrieval_candidates"):
             selected_notes = self.agent.memory.retrieval_candidates(user_message, limit=RELEVANT_MEMORY_LIMIT)
@@ -191,8 +194,12 @@ class ContextManager:
         relevant_raw = "\n".join(relevant_lines)
         history = list(getattr(self.agent, "session", {}).get("history", []))
         history_raw = self._raw_history_text(history)
+        prefix_raw = section_texts["prefix"]
+        checkpoint = section_texts.get("prefix_checkpoint", "")
+        if checkpoint:
+            prefix_raw = prefix_raw + "\n\n" + checkpoint
         return {
-            "prefix": SectionRender(raw=section_texts["prefix"], budget=len(section_texts["prefix"]), rendered=section_texts["prefix"], details={}),
+            "prefix": SectionRender(raw=prefix_raw, budget=len(prefix_raw), rendered=prefix_raw, details={}),
             "memory": SectionRender(raw=section_texts["memory"], budget=len(section_texts["memory"]), rendered=section_texts["memory"], details={}),
             "relevant_memory": SectionRender(
                 raw=relevant_raw,
@@ -234,11 +241,40 @@ class ContextManager:
                 rendered[section] = self._render_relevant_memory(selected_notes or [], int(budget or 0))
             elif section == "history":
                 rendered[section] = self._render_history_section(int(budget or 0))
+            elif section == "prefix":
+                rendered[section] = self._render_prefix_section(section_texts, int(budget or 0))
             else:
                 raw = section_texts[section]
                 rendered_text = _tail_clip(raw, int(budget)) if budget is not None else raw
                 rendered[section] = SectionRender(raw=raw, budget=int(budget) if budget is not None else 0, rendered=rendered_text, details={})
         return rendered
+
+    def _render_prefix_section(self, section_texts, budget):
+        """渲染 prefix：base prefix 与 checkpoint 分开处理。
+
+        为什么这么设计：
+        base prefix（规则/工具签名）是稳定基线，checkpoint 是当前
+        任务状态（目标/阻塞/下一步），resume 时后者更关键。如果像以前
+        那样把 checkpoint 追加到 prefix 末尾再统一 _tail_clip（保留开头、
+        截断末尾），checkpoint 会第一个被切掉。这里改为：先给 checkpoint
+        预留预算，只压缩 base prefix，从而保证关键状态进入模型。
+        """
+        base = str(section_texts.get("prefix", ""))
+        checkpoint = str(section_texts.get("prefix_checkpoint", ""))
+        if not checkpoint:
+            rendered_text = _tail_clip(base, budget) if budget else base
+            return SectionRender(raw=base, budget=budget, rendered=rendered_text, details={})
+        separator = "\n\n"
+        checkpoint_block = separator + checkpoint
+        raw = base + checkpoint_block
+        # 给 checkpoint 预留空间，只压缩 base prefix
+        base_budget = max(0, budget - len(checkpoint_block))
+        rendered_base = _tail_clip(base, base_budget) if base_budget < len(base) else base
+        rendered_text = rendered_base + checkpoint_block if rendered_base else checkpoint
+        # checkpoint 自身超预算的极端情况：保留开头（含目标/阻塞/下一步）
+        if budget > 0 and len(rendered_text) > budget:
+            rendered_text = _tail_clip(rendered_text, budget)
+        return SectionRender(raw=raw, budget=budget, rendered=rendered_text, details={"checkpoint_preserved": True})
 
     def _render_relevant_memory(self, selected_notes, budget):
         header = "Relevant memory:"

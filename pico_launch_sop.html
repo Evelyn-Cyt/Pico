@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pico 项目首次运行 SOP</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/json.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/ini.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#1a2128; --panel2:#222b33; --border:#2d3742;
+    --text:#d6dde6; --muted:#8b95a1; --accent:#5cc8ff; --accent2:#7ee787;
+    --warn:#ffb86b; --danger:#ff7b7b; --ok:#7ee787;
+    --code-bg:#0d1117;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; font-family:"Segoe UI","Microsoft YaHei",-apple-system,system-ui,sans-serif;
+    background:var(--bg); color:var(--text); line-height:1.65; font-size:15px;
+  }
+  .layout{display:flex;min-height:100vh}
+  /* Sidebar */
+  nav.toc{
+    position:sticky; top:0; align-self:flex-start; height:100vh; overflow-y:auto;
+    width:280px; min-width:280px; background:var(--panel); border-right:1px solid var(--border);
+    padding:24px 18px; font-size:13.5px;
+  }
+  nav.toc .brand{font-size:18px;font-weight:700;color:var(--accent);margin-bottom:4px}
+  nav.toc .sub{color:var(--muted);font-size:12px;margin-bottom:18px}
+  nav.toc ol{list-style:none;padding:0;margin:0}
+  nav.toc > ol > li{margin:10px 0}
+  nav.toc a{color:var(--text);text-decoration:none;display:block;padding:4px 8px;border-radius:6px;transition:background .15s}
+  nav.toc a:hover{background:var(--panel2);color:var(--accent)}
+  nav.toc ol ol{padding-left:14px;margin:4px 0}
+  nav.toc ol ol a{font-size:12.5px;color:var(--muted)}
+  nav.toc .num{color:var(--accent);font-weight:600;margin-right:6px}
+  /* Main */
+  main{flex:1;max-width:980px;padding:40px 56px 120px}
+  h1{font-size:30px;margin:0 0 6px;color:#fff;border-bottom:2px solid var(--border);padding-bottom:14px}
+  h2{font-size:23px;margin:42px 0 14px;color:#fff;padding-left:12px;border-left:4px solid var(--accent)}
+  h3{font-size:18px;margin:30px 0 10px;color:var(--accent2)}
+  h4{font-size:15.5px;margin:22px 0 8px;color:var(--accent2)}
+  p{margin:8px 0}
+  a{color:var(--accent)}
+  code{font-family:"Cascadia Code",Consolas,"Courier New",monospace;background:var(--panel2);padding:1px 6px;border-radius:4px;font-size:13px;color:var(--accent2)}
+  pre{margin:14px 0;border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+  pre code{display:block;background:var(--code-bg);padding:16px 18px;border-radius:0;font-size:13px;line-height:1.55;color:#e6edf3;white-space:pre}
+  pre code.hljs{padding:16px 18px}
+  .note,.tip,.warn,.danger{padding:12px 16px;border-radius:8px;margin:14px 0;border-left:4px solid}
+  .note{background:rgba(92,200,255,.08);border-color:var(--accent)}
+  .tip{background:rgba(126,231,135,.08);border-color:var(--ok)}
+  .warn{background:rgba(255,184,107,.08);border-color:var(--warn)}
+  .danger{background:rgba(255,123,123,.08);border-color:var(--danger)}
+  .note b,.tip b,.warn b,.danger b{color:#fff}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px}
+  th,td{border:1px solid var(--border);padding:8px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);color:#fff}
+  tr:nth-child(even) td{background:var(--panel)}
+  ul,ol{margin:8px 0 8px 22px}
+  li{margin:4px 0}
+  .badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;margin-left:6px;font-weight:600;vertical-align:middle}
+  .b-ok{background:rgba(126,231,135,.15);color:var(--ok)}
+  .b-warn{background:rgba(255,184,107,.15);color:var(--warn)}
+  .b-danger{background:rgba(255,123,123,.15);color:var(--danger)}
+  .file-tree{font-family:"Cascadia Code",Consolas,monospace;font-size:13px;line-height:1.7;background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 18px;white-space:pre;overflow-x:auto;color:#c9d1d9}
+  .file-tree .d{color:var(--accent)}
+  .file-tree .f{color:var(--accent2)}
+  .file-tree .c{color:var(--muted)}
+  .mermaid{background:#fff;border-radius:8px;padding:18px;margin:16px 0;text-align:center}
+  .back-top{
+    position:fixed; right:32px; bottom:32px; width:46px; height:46px; border-radius:50%;
+    background:var(--accent); color:#0a0f14; border:none; cursor:pointer; font-size:20px;
+    display:flex; align-items:center; justify-content:center; box-shadow:0 6px 20px rgba(0,0,0,.5);
+    opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:50;
+  }
+  .back-top.show{opacity:1;pointer-events:auto}
+  .back-top:hover{transform:translateY(-3px)}
+  .kbd{font-family:"Cascadia Code",Consolas,monospace;background:var(--panel2);border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:1px 6px;font-size:12px;color:var(--accent2)}
+  .step{counter-increment:step;position:relative;padding-left:42px;margin:18px 0}
+  .step::before{content:counter(step);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#0a0f14;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+  .steps{counter-reset:step}
+  @media (max-width:980px){
+    nav.toc{display:none}
+    main{padding:24px 18px 80px}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="toc" id="top">
+  <div class="brand">pico</div>
+  <div class="sub">首次运行 SOP · 2026-08-30</div>
+  <ol>
+    <li><a href="#overview"><span class="num">1</span>项目概览</a>
+      <ol>
+        <li><a href="#what-is">什么是 pico</a></li>
+        <li><a href="#dir-structure">目录结构</a></li>
+        <li><a href="#file-fn">主要文件功能</a></li>
+      </ol>
+    </li>
+    <li><a href="#arch"><span class="num">2</span>架构与环境关系</a></li>
+    <li><a href="#env-prep"><span class="num">3</span>环境准备</a>
+      <ol>
+        <li><a href="#conda-env">创建 Conda 环境</a></li>
+        <li><a href="#deps">安装依赖</a></li>
+      </ol>
+    </li>
+    <li><a href="#config"><span class="num">4</span>配置 .env（含 401 排错）</a>
+      <ol>
+        <li><a href="#env-file">.env 完整配置</a></li>
+        <li><a href="#troubleshoot-401">401 错误诊断与修复</a></li>
+        <li><a href="#provider-table">Provider 对照表</a></li>
+      </ol>
+    </li>
+    <li><a href="#launch"><span class="num">5</span>启动项目</a></li>
+    <li><a href="#verify"><span class="num">6</span>功能验证</a>
+      <ol>
+        <li><a href="#v-scan">代码扫描</a></li>
+        <li><a href="#v-edit">代码编辑</a></li>
+        <li><a href="#v-log">日志分析</a></li>
+      </ol>
+    </li>
+    <li><a href="#repl"><span class="num">7</span>交互命令与审批模式</a></li>
+    <li><a href="#logs"><span class="num">8</span>日志查看方法</a></li>
+    <li><a href="#flow"><span class="num">9</span>运行流程图</a></li>
+    <li><a href="#stop"><span class="num">10</span>停止与资源清理</a></li>
+    <li><a href="#tips"><span class="num">11</span>补充注意事项</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<h1 id="overview">Pico 项目首次运行 SOP</h1>
+<p>本 SOP 基于对 <code>d:\PyProject\Pico</code> 源码、<code>README.md</code>、<code>pyproject.toml</code>、<code>.env</code> 与 <code>docs/architecture/</code> 的实际阅读与可运行验证编写。所有命令均在 <strong>pico_env</strong>（Anaconda, Python 3.11）下执行，<strong>不包含任何 <code>pip install</code> 指令</strong>——依赖安装由你本人完成。</p>
+
+<h2 id="what-is">1.1 什么是 pico</h2>
+<p><code>pico</code> 是一个面向代码仓库的<strong>轻量本地 coding agent</strong>，直接跑在终端里：先看当前工作区，再用一组受约束的工具（读文件、改文件、跑命令）去完成任务，并把会话状态保存在本地 <code>.pico/</code> 目录里。它支持四类模型后端：Ollama、OpenAI 兼容 Responses API、Anthropic 兼容 Messages API、DeepSeek Anthropic 兼容 API。</p>
+<div class="tip"><b>适合场景：</b>在本地仓库里排查测试失败、读取当前代码结构并给出修改建议、基于现有文件做小步迭代、会话中保留上下文继续上一次工作。</div>
+
+<h2 id="dir-structure">1.2 目录结构</h2>
+<div class="file-tree">d:\PyProject\Pico\
+├── <span class="d">pico/</span>                      <span class="c"># 主源码包</span>
+│   ├── __init__.py
+│   ├── __main__.py              <span class="c"># python -m pico 入口</span>
+│   ├── cli.py                   <span class="c"># CLI 参数解析 / provider 选择 / agent 装配</span>
+│   ├── config.py                <span class="c"># .env 解析与加载</span>
+│   ├── runtime.py               <span class="c"># Pico 控制循环核心（组 prompt、执行工具、写 trace）</span>
+│   ├── agent_loop.py            <span class="c"># 单次 ask() 循环</span>
+│   ├── tools.py                 <span class="c"># 工具白名单与参数校验</span>
+│   ├── tool_executor.py         <span class="c"># 工具执行护栏（审批、裁剪、回写记忆）</span>
+│   ├── tool_context.py          <span class="c"># 工具上下文（root、路径解析、shell env）</span>
+│   ├── providers/
+│   │   └── clients.py           <span class="c"># OpenAI/Anthropic/Ollama 模型 client 适配层</span>
+│   ├── features/
+│   │   └── memory.py            <span class="c"># 分层工作记忆</span>
+│   ├── evaluation/              <span class="c"># benchmark 与 metrics</span>
+│   │   ├── evaluator.py
+│   │   └── metrics.py
+│   ├── checkpoint.py            <span class="c"># 会话检查点与恢复状态</span>
+│   ├── context_manager.py       <span class="c"># prompt 上下文构建与压缩</span>
+│   ├── prompt_prefix.py         <span class="c"># 稳定前缀与工具签名</span>
+│   ├── run_store.py             <span class="c"># .pico/runs/ 工件写入</span>
+│   ├── session_store.py         <span class="c"># .pico/sessions/ 会话持久化</span>
+│   ├── security.py              <span class="c"># 敏感环境变量脱敏</span>
+│   ├── task_state.py            <span class="c"># 任务状态机</span>
+│   └── workspace.py             <span class="c"># 工作区快照（git 事实 + 项目文档）</span>
+├── <span class="d">.pico/</span>                      <span class="c"># 运行时产物（已 gitignore）</span>
+│   ├── runs/&lt;run_id&gt;/         <span class="c"># task_state.json / trace.jsonl / report.json</span>
+│   └── sessions/*.json         <span class="c"># 会话历史与记忆</span>
+├── <span class="d">docs/architecture/</span>         <span class="c"># 架构说明</span>
+├── <span class="d">tests/</span>                      <span class="c"># pytest 测试</span>
+├── <span class="d">benchmarks/</span>  <span class="d">examples/</span>  <span class="d">scripts/</span>
+├── .env                        <span class="c"># 本地密钥（已 gitignore，本 SOP 修改）</span>
+├── .gitignore
+├── pyproject.toml              <span class="c"># 包定义：name=pico, entry=pico.cli:main</span>
+└── README.md</div>
+
+<h2 id="file-fn">1.3 主要文件功能</h2>
+<table>
+<tr><th>文件</th><th>角色</th><th>关键职责</th></tr>
+<tr><td><code>cli.py</code></td><td>启动装配点</td><td>解析参数、选 provider、构建 client、装配 <code>Pico</code> 实例、进入 REPL 或 one-shot</td></tr>
+<tr><td><code>config.py</code></td><td>配置加载</td><td>从仓库根向上查找 <code>.env</code>、解析键值（去引号、支持 <code>export</code>）、覆盖进程环境变量</td></tr>
+<tr><td><code>providers/clients.py</code></td><td>模型适配层</td><td>把 OpenAI/Anthropic/Ollama 的 HTTP、SSE、usage 差异抹平成统一 <code>complete()</code></td></tr>
+<tr><td><code>runtime.py</code></td><td>控制核心</td><td>组 prompt、解析模型输出为 tool/final/retry、执行工具、写 trace、更新记忆</td></tr>
+<tr><td><code>tools.py</code></td><td>能力白名单</td><td>显式注册 7 个工具：list_files / read_file / search / run_shell / write_file / patch_file / delegate</td></tr>
+<tr><td><code>workspace.py</code></td><td>仓库快照</td><td>采集 git 分支/状态/最近提交 + 白名单项目文档（README.md 等）</td></tr>
+<tr><td><code>run_store.py</code></td><td>运行工件</td><td>每次运行写 <code>task_state.json</code> / <code>trace.jsonl</code> / <code>report.json</code></td></tr>
+<tr><td><code>session_store.py</code></td><td>会话持久化</td><td>把 history + memory 落到 <code>.pico/sessions/&lt;id&gt;.json</code></td></tr>
+</table>
+
+<h2 id="arch">2. 架构与环境关系</h2>
+<div class="mermaid">
+flowchart LR
+  U([用户终端]) -->|pico / python -m pico| CLI[cli.py 装配]
+  CLI --> ENV[config.py 加载 .env]
+  ENV --> SEL{Provider 选择<br/>--provider > PICO_PROVIDER > 默认}
+  SEL -->|openai| OA[OpenAICompatibleModelClient<br/>POST /v1/responses]
+  SEL -->|anthropic| AN[AnthropicCompatibleModelClient<br/>POST /v1/messages]
+  SEL -->|deepseek| DS[AnthropicCompatible client<br/>DeepSeek anthropic 端点]
+  SEL -->|ollama| OL[OllamaModelClient<br/>本地 /api/generate]
+  OA & AN & DS & OL --> RT[runtime.py<br/>控制循环]
+  RT --> WS[workspace.py<br/>git 快照]
+  RT --> TOOLS[tools.py<br/>7 个受约束工具]
+  RT --> RS[run_store.py<br/>.pico/runs/]
+  RT --> SS[session_store.py<br/>.pico/sessions/]
+  OA -.HTTP.- GW[(api.fe8.cn/v1<br/>你的 OpenAI 兼容网关)]
+  subgraph 本地仓库
+    WS
+    TOOLS
+    RS
+    SS
+  end
+</div>
+
+<h2 id="env-prep">3. 环境准备</h2>
+<div class="note"><b>已完成：</b>你已用 Anaconda 在 <code>D:\Installed\Anaconda3\envs\pico_env</code> 创建 Python 3.11 环境，并在该环境下执行 <code>pip install -e .</code> 完成依赖安装。本节仅作记录与校验。</div>
+
+<h3 id="conda-env">3.1 Conda 环境（已就绪）</h3>
+<div class="steps">
+<div class="step"><b>激活环境</b>（PowerShell）：
+<pre><code class="language-bash">conda activate pico_env</code></pre>
+或直接用绝对路径调用解释器，无需激活：
+<pre><code class="language-bash">D:\Installed\Anaconda3\envs\pico_env\python.exe -m pico</code></pre>
+</div>
+<div class="step"><b>校验安装</b>（应输出包路径 <code>D:\PyProject\Pico\pico\__init__.py</code>）：
+<pre><code class="language-bash">D:\Installed\Anaconda3\envs\pico_env\python.exe -c "import pico; print(pico.__file__)"</code></pre>
+</div>
+</div>
+<p><code>pyproject.toml</code> 中依赖列表为空（<code>dependencies = []</code>），所需运行时为 Python 标准库（<code>urllib</code>、<code>subprocess</code>、<code>json</code>、<code>argparse</code> 等），开发依赖 <code>pytest</code>、<code>ruff</code> 仅用于测试与 lint。</p>
+
+<h3 id="deps">3.2 安装依赖（由你本人执行）</h3>
+<div class="warn"><b>本 SOP 不执行任何 <code>pip install</code>。</b>如需重装/更新，请在 pico_env 下手动运行：</div>
+<pre><code class="language-bash">cd d:\PyProject\Pico
+pip install -e .
+# 开发与测试可选：
+pip install "pytest>=8.3.5" "ruff>=0.4.4"</code></pre>
+
+<h2 id="config">4. 配置 .env（含 401 排错）</h2>
+
+<h3 id="env-file">4.1 .env 完整配置（已修复）</h3>
+<p>项目启动时会读取仓库根的 <code>.env</code>（[config.py:33-57](file:///d:/PyProject/Pico/pico/config.py)），并<strong>覆盖</strong>进程同名环境变量。配置优先级：</p>
+<pre><code>显式 CLI 参数 > .env 里的 PICO_* 变量 > 旧环境变量 > 代码默认值</code></pre>
+<p>你已配置 fe8.cn 的 OpenAI 兼容端点。本 SOP 已将默认 provider 从 <code>deepseek</code> 改为 <code>openai</code>，使 pico 走你已填好 key 的路径。当前 <code>.env</code> 关键行：</p>
+<pre><code class="language-ini"># Optional provider selector. CLI --provider still takes precedence.
+PICO_PROVIDER=openai          # ← 已由 deepseek 改为 openai
+
+# Default OpenAI-compatible endpoint.
+PICO_OPENAI_API_BASE=https://api.fe8.cn/v1
+PICO_OPENAI_API_KEY=sk-your-key
+PICO_OPENAI_MODEL=gpt-4o-mini</code></pre>
+<div class="tip"><b>说明：</b>pico 的 OpenAI client 会向 <code>{base_url}/responses</code> 发起 POST（[clients.py:289](file:///d:/PyProject/Pico/pico/providers/clients.py#L289)）。你的 <code>.env</code> 第 14 行注释明确 fe8.cn 是 <code>/responses</code> 兼容服务，故配置正确。</div>
+
+<h3 id="troubleshoot-401">4.2 401 错误诊断与修复</h3>
+<div class="danger"><b>问题现象：</b>运行 <code>pico</code> 进行问答时报错<br>
+<code>Anthropic-compatible request failed with HTTP 401: {"error":{"message":"Authentication Fails, Your api key:  is invalid"...}}</code>
+</div>
+<p><strong>根因分析（高置信度，已验证）：</strong></p>
+<ol>
+<li>原始 <code>.env</code> 第 4 行 <code>PICO_PROVIDER=deepseek</code> 是代码默认值（[cli.py:63](file:///d:/PyProject/Pico/pico/cli.py#L63)）。</li>
+<li>你只在 OpenAI 区块（14-17 行）填了 fe8.cn 的 key，<code>PICO_DEEPSEEK_API_KEY</code>（第 8 行）为空。</li>
+<li>provider 选择优先级（[cli.py:68-79](file:///d:/PyProject/Pico/pico/cli.py#L68-L79)）：<code>--provider &gt; PICO_PROVIDER &gt; 默认 deepseek</code>。不传 <code>--provider</code> 时用了 <code>deepseek</code>。</li>
+<li>deepseek 走 <code>AnthropicCompatibleModelClient</code>（[cli.py:153-167](file:///d:/PyProject/Pico/pico/cli.py#L153-L167)），POST 到 <code>https://api.deepseek.com/anthropic/v1/messages</code>，header <code>x-api-key</code> 为空字符串 → 服务端 401，错误信息里 <code>Your api key:  is invalid</code> 中间的空格正是空 key。</li>
+</ol>
+<p><strong>修复（已完成）：</strong>把 <code>.env</code> 中 <code>PICO_PROVIDER=deepseek</code> 改为 <code>PICO_PROVIDER=openai</code>。改后 pico 会用 <code>OpenAICompatibleModelClient</code>，读取你已配置的 <code>PICO_OPENAI_API_KEY</code>，向 <code>https://api.fe8.cn/v1/responses</code> 发请求。</p>
+<div class="tip"><b>等效临时覆盖</b>（不改 .env 也可）：每次启动加 <code>--provider openai</code>：
+<pre><code class="language-bash">python -m pico --provider openai</code></pre>
+</div>
+
+<h3 id="provider-table">4.3 Provider 配置对照表</h3>
+<table>
+<tr><th>provider</th><th>base URL 变量 / 默认</th><th>API key 变量（含回退）</th><th>model 变量 / 默认</th></tr>
+<tr><td><code>openai</code> <span class="badge b-ok">当前使用</span></td><td><code>PICO_OPENAI_API_BASE</code> / <code>https://www.right.codes/codex/v1</code></td><td><code>PICO_OPENAI_API_KEY</code> → OPENAI_API_KEY → RIGHT_CODES_API_KEY → ANTHROPIC_API_KEY</td><td><code>PICO_OPENAI_MODEL</code> / <code>gpt-5.4</code></td></tr>
+<tr><td><code>anthropic</code></td><td><code>PICO_ANTHROPIC_API_BASE</code> / <code>https://www.right.codes/claude/v1</code></td><td><code>PICO_ANTHROPIC_API_KEY</code> → ANTHROPIC_API_KEY → RIGHT_CODES_API_KEY → OPENAI_API_KEY</td><td><code>PICO_ANTHROPIC_MODEL</code> / <code>claude-sonnet-4-6</code></td></tr>
+<tr><td><code>deepseek</code> <span class="badge b-danger">原默认</span></td><td><code>PICO_DEEPSEEK_API_BASE</code> / <code>https://api.deepseek.com/anthropic</code></td><td><code>PICO_DEEPSEEK_API_KEY</code> → DEEPSEEK_API_KEY</td><td><code>PICO_DEEPSEEK_MODEL</code> / <code>deepseek-v4-pro</code></td></tr>
+<tr><td><code>ollama</code></td><td><code>--host</code> / <code>http://127.0.0.1:11434</code></td><td>不需要</td><td><code>--model</code> / <code>qwen3.5:4b</code></td></tr>
+</table>
+<div class="warn"><b>注意：</b><code>.env</code> 解析器只读取字面量，不展开 <code>$VAR</code> 引用（[config.py:18-30](file:///d:/PyProject/Pico/pico/config.py#L18-L30)）。不要写 <code>PICO_OPENAI_API_KEY=$PICO_RIGHT_CODES_API_KEY</code> 这种形式；要么只填 <code>PICO_RIGHT_CODES_API_KEY</code>，要么把 key 字符串分别填到对应变量。</div>
+
+<h2 id="launch">5. 启动项目</h2>
+<p>在 pico_env 下，于仓库根目录 <code>d:\PyProject\Pico</code> 执行任一命令：</p>
+<pre><code class="language-bash"># 方式 A：交互式 REPL（默认，会话跨轮延续）
+python -m pico
+
+# 方式 B：用 entry point（已 pip install -e . 后可用）
+pico
+
+# 方式 C：一次性 one-shot 任务
+python -m pico "inspect the test failures and propose a fix"
+
+# 方式 D：指定工作目录 / 临时覆盖
+python -m pico --cwd d:\PyProject\Pico --provider openai --model gpt-4o-mini</code></pre>
+<p>启动后会出现欢迎面板，显示 WORKSPACE / MODEL / BRANCH / APPROVAL / SESSION。例如：</p>
+<pre><code>++==================================================================================+
+|                                         /\___/\\                                 |
+|                                        (  o o  )                                 |
+|                                       /   ^   \\                                 |
+|                                      /|       |\\                                |
+|                                       pico                                       |
+|                                local coding agent                                |
+|                            calm shell, ready for work                            |
++----------------------------------------------------------------------------------+
+|                                                                                  |
+| WORKSPACE  D:\PyProject\Pico                                                     |
+| MODEL     gpt-4o-mini                    BRANCH    dev                           |
+| APPROVAL  ask                            SESSION   20260830-001807-de77d5        |
+|                                                                                  |
++==================================================================================+</code></pre>
+<div class="tip"><b>已验证：</b>修复 .env 后运行 <code>python -m pico "reply with the single word: hello"</code>，模型正确返回 <code>hello</code>，无 401。</div>
+
+<h2 id="verify">6. 功能验证</h2>
+<p>以下三项均已在 pico_env + openai provider 下实测通过。</p>
+
+<h3 id="v-scan">6.1 代码扫描 <span class="badge b-ok">已验证</span></h3>
+<p>验证 <code>list_files</code> / <code>read_file</code> / <code>search</code> 三个只读工具链路（只读工具不需要审批）：</p>
+<pre><code class="language-bash">python -m pico --max-steps 6 "scan the project: use list_files on '.', read pyproject.toml, and search for 'PROVIDER_CHOICES'. Then report a 3-line summary of what this project does."</code></pre>
+<p><strong>实测结果：</strong>agent 成功列出目录、读取 <code>pyproject.toml</code>、搜索到 <code>PROVIDER_CHOICES</code>，并返回项目摘要。</p>
+
+<h3 id="v-edit">6.2 代码编辑 <span class="badge b-ok">已验证</span></h3>
+<p>验证 <code>write_file</code> / <code>patch_file</code> / <code>read_file</code> 回读链路。写文件属 risky 工具，需 <code>--approval auto</code>（或 REPL 中逐条 <code>y</code> 同意）：</p>
+<pre><code class="language-bash">python -m pico --approval auto --max-steps 6 "create a scratch file named pico_scratch_demo.py containing a function add(a,b) returning a+b, then patch it to return (a+b)*2. Confirm by reading it back."</code></pre>
+<p><strong>实测结果：</strong>生成文件内容确认为 <code>def add(a, b):\n    return (a + b) * 2</code>（patch 生效）。验证后已删除该 scratch 文件。</p>
+
+<h3 id="v-log">6.3 日志分析 <span class="badge b-ok">已验证</span></h3>
+<p>验证 <code>run_shell</code> + <code>read_file</code> 读取 <code>trace.jsonl</code> 并归纳：</p>
+<pre><code class="language-bash">python -m pico --max-steps 6 "analyze the latest run log: use run_shell to list .pico/runs, then read_file .pico/runs/run_20260830-001209-1fe14a/trace.jsonl and summarize in 3 bullets what events happened in that run."</code></pre>
+<p><strong>实测结果：</strong>agent 列出 runs 目录、读取 trace.jsonl，并按时间线归纳出 3 条事件（创建 scratch → patch → 回读确认），描述准确。</p>
+
+<h2 id="repl">7. 交互命令与审批模式</h2>
+<h3>7.1 REPL 内置命令</h3>
+<table>
+<tr><th>命令</th><th>作用</th></tr>
+<tr><td><code>/help</code></td><td>查看内置命令</td></tr>
+<tr><td><code>/memory</code></td><td>查看提炼后的工作记忆</td></tr>
+<tr><td><code>/session</code></td><td>查看当前会话文件路径</td></tr>
+<tr><td><code>/reset</code></td><td>清空当前会话历史与记忆</td></tr>
+<tr><td><code>/exit</code> / <code>/quit</code></td><td>退出 REPL</td></tr>
+</table>
+<h3>7.2 审批模式（<code>--approval</code>）</h3>
+<table>
+<tr><th>模式</th><th>行为</th><th>建议场景</th></tr>
+<tr><td><code>ask</code> <span class="badge b-warn">默认</span></td><td>risky 工具（run_shell/write_file/patch_file）执行前逐条询问 <code>y/N</code></td><td>日常开发、首次使用</td></tr>
+<tr><td><code>auto</code></td><td>自动批准所有 risky 工具</td><td>自动化任务、已验证流程</td></tr>
+<tr><td><code>never</code></td><td>拒绝所有 risky 工具（只读模式）</td><td>纯排查、安全审计</td></tr>
+</table>
+
+<h2 id="logs">8. 日志查看方法</h2>
+<p>每次运行结束在 <code>.pico/runs/&lt;run_id&gt;/</code> 下写出三类工件（[run_store.py](file:///d:/PyProject/Pico/pico/run_store.py)）：</p>
+<table>
+<tr><th>文件</th><th>内容</th><th>适合回答</th></tr>
+<tr><td><code>task_state.json</code></td><td>attempts / tool_steps / status / stop_reason / final_answer</td><td>这次运行结果如何？</td></tr>
+<tr><td><code>trace.jsonl</code></td><td>逐事件时间线（prompt / model / tool / checkpoint / finish）</td><td>这一轮 agent 到底做了什么？</td></tr>
+<tr><td><code>report.json</code></td><td>review 摘要 + prompt 元数据 + durable memory 变更 + 执行元数据</td><td>结果与关键指标？</td></tr>
+</table>
+<h4>8.1 直接查看（任意编辑器 / 浏览器）</h4>
+<pre><code class="language-bash"># 列出所有 run
+dir d:\PyProject\Pico\.pico\runs
+
+# 查看某次 run 的 trace（逐行 JSON 事件）
+type d:\PyProject\Pico\.pico\runs\run_20260830-001209-1fe14a\trace.jsonl
+
+# 查看会话历史与记忆
+type d:\PyProject\Pico\.pico\sessions\20260830-001032-414fcd.json</code></pre>
+<h4>8.2 用 pico 自身分析日志</h4>
+<pre><code class="language-bash">python -m pico "read_file .pico/runs/run_20260830-001209-1fe14a/report.json and summarize tool_steps, status, stop_reason"</code></pre>
+<h4>8.3 恢复上次会话继续工作</h4>
+<pre><code class="language-bash">python -m pico --resume latest          # 恢复最近会话
+python -m pico --resume 20260830-001032-414fcd   # 指定 session id</code></pre>
+
+<h2 id="flow">9. 运行流程图</h2>
+<div class="mermaid">
+flowchart TD
+  A[启动: python -m pico] --> B[WorkspaceContext.build<br/>采集 git 快照]
+  B --> C[load_project_env<br/>加载 .env 覆盖环境变量]
+  C --> D[_build_model_client<br/>按 provider 选 client]
+  D --> E[Pico 实例装配<br/>session/tools/memory/prefix]
+  E --> F{有 prompt 参数?}
+  F -->|是 one-shot| G[agent.ask 一次]
+  F -->|否 REPL| H[input 循环]
+  H --> H
+  G --> I[refresh_prefix + context_manager.build]
+  I --> J[model_client.complete<br/>POST /v1/responses]
+  J --> K{parse 模型输出}
+  K -->|tool| L[validate + approve<br/>run_tool 执行]
+  L --> M[update_memory_after_tool<br/>写 trace]
+  M -->|steps 未耗尽| I
+  K -->|final| N[final_answer]
+  N --> O[run_store 写<br/>task_state.json<br/>trace.jsonl<br/>report.json]
+  O --> P[session_store.save<br/>.pico/sessions/]
+  P --> Q[结束 / 回到 REPL]
+</div>
+
+<h2 id="stop">10. 停止与资源清理</h2>
+<h3>10.1 停止运行</h3>
+<ul>
+<li><strong>REPL 模式：</strong>输入 <code>/exit</code> 或 <code>/quit</code>；或按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span> / <span class="kbd">Ctrl</span>+<span class="kbd">Z</span> 退出。</li>
+<li><strong>One-shot 模式：</strong>任务完成后自动退出（返回码 0；模型错误返回 1）。</li>
+<li><strong>强制中断：</strong>在终端按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span>。</li>
+</ul>
+<h3>10.2 清理运行产物</h3>
+<div class="warn"><b><code>.pico/</code> 已被 <code>.gitignore</code> 忽略，不会进仓库，可安全删除。</b></div>
+<pre><code class="language-bash"># 清空所有运行工件与会话（不可恢复）
+rmdir /s /q d:\PyProject\Pico\.pico\runs
+rmdir /s /q d:\PyProject\Pico\.pico\sessions
+
+# 或整体重置 .pico 目录
+rmdir /s /q d:\PyProject\Pico\.pico</code></pre>
+<h3>10.3 卸载/清理环境（可选，需你本人执行）</h3>
+<pre><code class="language-bash"># 在 pico_env 下
+pip uninstall pico
+conda env remove -n pico_env</code></pre>
+<h3>10.4 安全提醒</h3>
+<div class="danger"><b>密钥安全：</b><code>.env</code> 含真实 API key，已被 gitignore；切勿提交到仓库或分享截图。如 key 泄露，请立即到 fe8.cn 后台轮换。可用 <code>PICO_SECRET_ENV_NAMES</code> 增补需脱敏的变量名，或在 trace/report 中自动以 <code>&lt;REDACTED&gt;</code> 替换。</div>
+
+<h2 id="tips">11. 补充注意事项</h2>
+<ol>
+<li><strong>仓库根定位：</strong>pico 通过 <code>git rev-parse --show-toplevel</code> 定位仓库根（[workspace.py:75](file:///d:/PyProject/Pico/pico/workspace.py#L75)）。<code>d:\PyProject\Pico</code> 必须是 git 仓库（已有 <code>dev</code> 分支），否则工作区快照会回退到当前目录。</li>
+<li><strong>路径锚定：</strong>所有文件类工具被锚定在 workspace root 之下（[runtime.py:771-779](file:///d:/PyProject/Pico/pico/runtime.py#L771-L779)），防 <code>../</code> 逃逸与符号链接跳出。</li>
+<li><strong>shell 环境白名单：</strong><code>run_shell</code> 只继承白名单环境变量（HOME/LANG/PATH/USER 等，[runtime.py:29](file:///d:/PyProject/Pico/pico/runtime.py#L29)），避免把 API key 等敏感变量泄露给子进程。</li>
+<li><strong>参数边界：</strong><code>--max-steps</code> 默认 6（单次 ask 最多 6 轮工具迭代）；<code>--max-new-tokens</code> 默认 512；<code>run_shell</code> timeout 限制 1-120 秒。复杂任务可适当调大 <code>--max-steps</code>。</li>
+<li><strong>缓存语义：</strong>pico 仅在 <code>openai.com</code> / <code>right.codes</code> 域名上启用 prompt cache（[clients.py:235](file:///d:/PyProject/Pico/pico/providers/clients.py#L235)）。fe8.cn 不在白名单，不影响功能，仅不发送 <code>prompt_cache_key</code>。</li>
+<li><strong>网关额度：</strong>若 fe8.cn 返回额度不足类错误，说明协议已通，需到网关后台充值/换 key。</li>
+<li><strong>测试与 lint</strong>（开发用，需你本人装 dev 依赖）：
+<pre><code class="language-bash">pytest tests -q
+ruff check pico tests scripts</code></pre>
+</li>
+<li><strong>import 路径变更：</strong>新代码应使用 <code>pico.evaluation</code> / <code>pico.providers</code> / <code>pico.features</code> 包路径；旧的 <code>pico.evaluator</code> / <code>pico.metrics</code> / <code>pico.models</code> / <code>pico.memory</code> 不再作为公共入口。</li>
+</ol>
+
+<hr>
+<p style="color:var(--muted);font-size:12.5px;margin-top:40px">本 SOP 由源码阅读 + 实际运行验证编写 · 环境信息：Windows / Anaconda pico_env (Python 3.11) · Provider: openai (fe8.cn) · 模型: gpt-4o-mini</p>
+
+</main>
+</div>
+
+<button class="back-top" id="backTop" title="返回顶部" aria-label="返回顶部">↑</button>
+
+<script>
+  // highlight.js
+  document.querySelectorAll('pre code').forEach(el => {
+    try { hljs.highlightElement(el); } catch(e) {}
+  });
+  // mermaid
+  try { mermaid.initialize({startOnLoad:true, theme:'neutral', securityLevel:'loose'}); } catch(e) {}
+
+  // back to top
+  var btn = document.getElementById('backTop');
+  window.addEventListener('scroll', function(){
+    if (window.scrollY > 400) { btn.classList.add('show'); }
+    else { btn.classList.remove('show'); }
+  });
+  btn.addEventListener('click', function(){ window.scrollTo({top:0, behavior:'smooth'}); });
+</script>
+</body>
+</html>
